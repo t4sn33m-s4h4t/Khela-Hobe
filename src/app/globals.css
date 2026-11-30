@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* ---- Midnight Parliament (dark-first) + Newsroom Ink (light) ---- */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-cardface: var(--cardface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: #7c5cff;
+  --color-amber: #ffb020;
+  --color-danger: #f2555a;
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+}
+
+:root,
+[data-theme='dark'] {
+  --bg: #0b0e1a;
+  --surface: #151a2e;
+  --cardface: #1c2340;
+  --ink: #f2f3f7;
+  --muted: #9aa3c0;
+  --line: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme='light'] {
+  --bg: #f4f2ed;
+  --surface: #ffffff;
+  --cardface: #ffffff;
+  --ink: #141414;
+  --muted: #5c5c5c;
+  --line: rgba(20, 20, 20, 0.14);
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 3D card flip helpers */
+.perspective-1000 {
+  perspective: 1000px;
+}
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* thin scrollbars for log / strips */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 160, 0.4) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 160, 0.4);
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
