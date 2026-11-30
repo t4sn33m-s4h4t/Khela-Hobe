@@ -1,5 +1,7 @@
 # Khela Hobe — Bangladesh Politics Card Game
 
+🎮 **Play it live: https://khela-hobe-eight.vercel.app/**
+
 **Khela Hobe** ("The game is on") is a funny card game about Bangladesh politics.
 Play a politician, win the face-off, take the round — and let the vote decide
 who is the most powerful.
