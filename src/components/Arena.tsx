@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useGameStore } from '../game/store';
 import { getCard } from '../game/cards';
-import { tally, expectedBallots, type DuelState } from '../game/engine';
+import { teamForPlayer } from '../game/teams';
+import { tally, expectedBallots, canVote, type DuelState } from '../game/engine';
 import { PlayingCard } from './PlayingCard';
-import { Avatar } from '../game/avatar';
+import { TurnTimer } from './TurnTimer';
 import { sfx } from '../game/sound';
 
 /** The centre stage: played cards, duels, voting, round banners. */
@@ -47,26 +48,15 @@ export function Arena() {
   }
 
   // play / arena / dealing: show the cards played so far this round.
-  const currentTurnName =
-    game.currentTurn !== null ? game.players[game.currentTurn]?.name : null;
+  // A card appears face-up the moment it is played — for everyone.
   return (
     <section className="mx-auto flex w-full max-w-[1200px] flex-col items-center justify-center px-3 py-4 sm:py-8">
-      <div className="mb-3 flex h-7 items-center text-sm text-muted" aria-live="polite">
-        {phase === 'dealing' && 'Dealing cards…'}
-        {phase === 'play' &&
-          (currentTurnName
-            ? game.currentTurn === 0
-              ? 'Your turn — play a card from your hand.'
-              : `Waiting for ${currentTurnName} to play…`
-            : '')}
-        {phase === 'arena' && 'All cards are in — the face-offs begin!'}
-      </div>
-
       <div className="flex min-h-[150px] flex-wrap items-start justify-center gap-2 sm:min-h-[210px] sm:gap-3">
         <AnimatePresence>
           {game.playedThisRound.map((pc) => {
             const card = getCard(pc.cardId);
             const owner = game.players[pc.ownerId];
+            const team = game.teamMode ? teamForPlayer(game.teamByPlayer, pc.ownerId) : null;
             return (
               <motion.div
                 key={pc.cardId}
@@ -81,6 +71,14 @@ export function Arena() {
                 <span className="max-w-[104px] truncate text-center text-[11px] font-medium text-muted sm:max-w-[150px]">
                   {owner?.name}
                 </span>
+                {team && (
+                  <span
+                    className="rounded-full px-1.5 py-px text-[9px] font-bold uppercase tracking-wide"
+                    style={{ backgroundColor: `${team.color}26`, color: team.color }}
+                  >
+                    {team.short}
+                  </span>
+                )}
               </motion.div>
             );
           })}
@@ -106,6 +104,7 @@ export function Arena() {
 function DuelStage() {
   const game = useGameStore((s) => s.game);
   const castVote = useGameStore((s) => s.castVote);
+  const mySeat = useGameStore((s) => s.room?.mySeat ?? 0);
   if (!game || !game.currentDuel) return null;
   const duel = game.currentDuel;
   const isResult = game.phase === 'duelResult';
@@ -114,27 +113,33 @@ function DuelStage() {
   const cardB = getCard(duel.b.cardId);
   const t = tally(duel);
   const expected = expectedBallots(duel);
-  const humanVoted = duel.votes.some((v) => v.voterId === 0 && !v.speaker);
-  const humanOwnsA = duel.a.ownerId === 0;
-  const humanOwnsB = duel.b.ownerId === 0;
-  const humanInPanel = duel.panel.includes(0);
-  const isSpeaker = duel.speakerId === 0;
+  const humanVoted = duel.votes.some((v) => v.voterId === mySeat && !v.speaker);
+  const humanOwnsA = duel.a.ownerId === mySeat;
+  const humanOwnsB = duel.b.ownerId === mySeat;
+  const humanInPanel = duel.panel.includes(mySeat);
+  const isSpeaker = duel.speakerId === mySeat;
+  const canVoteNow = !isResult && humanInPanel && !humanVoted;
+  const votedForA = humanVoted && duel.votes.some((v) => v.voterId === mySeat && v.cardId === cardA.id);
+  const votedForB = humanVoted && duel.votes.some((v) => v.voterId === mySeat && v.cardId === cardB.id);
 
   const voteFor = (cardId: string) => {
-    if (isResult || humanVoted || !humanInPanel) return;
+    if (!canVote(game, mySeat, cardId)) return;
     sfx.click();
     castVote(cardId);
   };
 
   return (
     <section className="mx-auto flex w-full max-w-[1200px] flex-col items-center px-3 py-4 sm:py-6" aria-live="polite">
-      <div className="mb-3 text-center">
-        <span className="rounded-full bg-accent/20 px-3 py-1 text-xs font-bold uppercase tracking-[0.15em] text-accent">
-          {isFinal ? 'Final face-off' : 'Face-off'}
-        </span>
+      <div className="mb-3 flex flex-wrap items-center justify-center gap-2 text-center">
         {isSpeaker && !isResult && (
-          <span className="ml-2 rounded-full bg-amber/20 px-3 py-1 text-xs font-bold uppercase tracking-[0.15em] text-amber">
+          <span className="rounded-full bg-amber/20 px-3 py-1 text-xs font-bold uppercase tracking-[0.15em] text-amber">
             ★ You are the Speaker — your vote counts twice
+          </span>
+        )}
+        {canVoteNow && (
+          <span className="flex items-center gap-2 rounded-full bg-accent/20 px-3 py-1 text-xs font-bold uppercase tracking-[0.15em] text-accent">
+            Tap a card to vote
+            <TurnTimer size={28} />
           </span>
         )}
       </div>
@@ -148,19 +153,19 @@ function DuelStage() {
           transition={{ duration: 0.25 }}
           className="flex items-center justify-center gap-2 sm:gap-6"
         >
-          <div className="flex flex-col items-center gap-2">
-            <PlayingCard
-              card={cardA}
-              size="arena"
-              layoutId={`card-${cardA.id}`}
-              winner={isResult && duel.winnerCardId === cardA.id}
-              flipped={isResult && duel.winnerCardId !== cardA.id}
-              dimmed={isResult && duel.winnerCardId !== cardA.id}
-            />
-            <span className="text-xs font-medium text-muted">
-              {game.players[duel.a.ownerId]?.name}
-            </span>
-          </div>
+          <DuelCard
+            card={cardA}
+            ownerName={game.players[duel.a.ownerId]?.name}
+            team={game.teamMode ? teamForPlayer(game.teamByPlayer, duel.a.ownerId) : null}
+            votes={t.a}
+            expected={expected}
+            winner={isResult && duel.winnerCardId === cardA.id}
+            loser={isResult && duel.winnerCardId !== cardA.id}
+            ownCard={humanOwnsA}
+            votable={canVoteNow}
+            votedFor={votedForA}
+            onVote={() => voteFor(cardA.id)}
+          />
 
           <motion.div
             initial={{ scale: 0 }}
@@ -171,19 +176,19 @@ function DuelStage() {
             VS
           </motion.div>
 
-          <div className="flex flex-col items-center gap-2">
-            <PlayingCard
-              card={cardB}
-              size="arena"
-              layoutId={`card-${cardB.id}`}
-              winner={isResult && duel.winnerCardId === cardB.id}
-              flipped={isResult && duel.winnerCardId !== cardB.id}
-              dimmed={isResult && duel.winnerCardId !== cardB.id}
-            />
-            <span className="text-xs font-medium text-muted">
-              {game.players[duel.b.ownerId]?.name}
-            </span>
-          </div>
+          <DuelCard
+            card={cardB}
+            ownerName={game.players[duel.b.ownerId]?.name}
+            team={game.teamMode ? teamForPlayer(game.teamByPlayer, duel.b.ownerId) : null}
+            votes={t.b}
+            expected={expected}
+            winner={isResult && duel.winnerCardId === cardB.id}
+            loser={isResult && duel.winnerCardId !== cardB.id}
+            ownCard={humanOwnsB}
+            votable={canVoteNow}
+            votedFor={votedForB}
+            onVote={() => voteFor(cardB.id)}
+          />
         </motion.div>
       </AnimatePresence>
 
@@ -192,95 +197,97 @@ function DuelStage() {
         {duel.crowd ? (
           <CrowdPanel duel={duel} isResult={isResult} />
         ) : (
-          <>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <VoteButton
-                card={cardA}
-                count={t.a}
-                total={expected}
-                disabled={isResult || !humanInPanel || humanOwnsA || humanVoted}
-                votedFor={humanVoted && duel.votes.some((v) => v.voterId === 0 && v.cardId === cardA.id)}
-                label={humanOwnsA ? 'Your card' : 'Vote'}
-                onVote={() => voteFor(cardA.id)}
-              />
-              <VoteButton
-                card={cardB}
-                count={t.b}
-                total={expected}
-                disabled={isResult || !humanInPanel || humanOwnsB || humanVoted}
-                votedFor={humanVoted && duel.votes.some((v) => v.voterId === 0 && v.cardId === cardB.id)}
-                label={humanOwnsB ? 'Your card' : 'Vote'}
-                onVote={() => voteFor(cardB.id)}
-              />
-            </div>
-            <div className="mt-2 text-center text-xs text-muted">
-              {duel.votes.length} / {expected} ballots in
-              {duel.speakerId !== null && (
-                <span className="ml-2 text-amber">★ Speaker casting vote included</span>
-              )}
-              {!humanInPanel && !isResult && (
-                <span className="ml-2">— you own a duelling card, so you sit this vote out.</span>
-              )}
-            </div>
-          </>
+          <div className="text-center text-xs text-muted">
+            {duel.votes.length} / {expected} ballots in
+            {duel.speakerId !== null && (
+              <span className="ml-2 text-amber">★ Speaker casting vote included</span>
+            )}
+            {!humanInPanel && !isResult && (
+              <span className="ml-2">— you own a duelling card, so you sit this vote out.</span>
+            )}
+            {humanVoted && !isResult && <span className="ml-2">— your vote is in.</span>}
+          </div>
         )}
       </div>
     </section>
   );
 }
 
-function VoteButton({
+function DuelCard({
   card,
-  count,
-  total,
-  disabled,
+  ownerName,
+  team,
+  votes,
+  expected,
+  winner,
+  loser,
+  ownCard,
+  votable,
   votedFor,
-  label,
   onVote,
 }: {
   card: ReturnType<typeof getCard>;
-  count: number;
-  total: number;
-  disabled: boolean;
+  ownerName?: string;
+  team: ReturnType<typeof teamForPlayer>;
+  votes: number;
+  expected: number;
+  winner: boolean;
+  loser: boolean;
+  ownCard: boolean;
+  votable: boolean;
   votedFor: boolean;
-  label: string;
   onVote: () => void;
 }) {
-  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+  const pct = expected > 0 ? Math.round((votes / expected) * 100) : 0;
   return (
-    <button
-      onClick={onVote}
-      disabled={disabled}
-      className={`flex min-h-12 flex-col gap-1.5 rounded-2xl border px-3 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-accent ${
-        votedFor
-          ? 'border-accent bg-accent/20'
-          : disabled
-            ? 'cursor-not-allowed border-line bg-ink/[0.03] opacity-60'
-            : 'border-line bg-ink/[0.06] hover:border-accent hover:bg-accent/10 active:scale-[0.98]'
-      }`}
-      aria-label={`Vote for ${card.name}, ${count} votes so far`}
-    >
-      <span className="flex items-center gap-2">
-        <span className="h-8 w-8 shrink-0 overflow-hidden rounded-full ring-2 ring-ink/25">
-          <Avatar config={card.avatar} className="h-full w-full" title={card.name} />
+    <div className="flex flex-col items-center gap-2">
+      <div className="relative">
+        <PlayingCard
+          card={card}
+          size="arena"
+          layoutId={`card-${card.id}`}
+          winner={winner}
+          flipped={loser}
+          dimmed={loser || ownCard}
+          votable={votable}
+          votedFor={votedFor}
+          onClick={votable ? onVote : undefined}
+        />
+        {/* live vote count on the card */}
+        <span
+          className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs font-bold tabular-nums text-ink shadow-lg ring-2 ring-bg"
+          aria-label={`${votes} votes for ${card.name}`}
+        >
+          {votes}
         </span>
-        <span className="min-w-0 flex-1 truncate text-sm font-bold text-ink">{card.name}</span>
-        <span className="shrink-0 rounded-full bg-ink/10 px-2 py-0.5 text-xs font-bold tabular-nums text-ink">
-          {count}
+        {ownCard && (
+          <span className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-bg">
+            Your card
+          </span>
+        )}
+        {votedFor && (
+          <span className="absolute -left-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-amber text-sm font-bold text-[#14161F] shadow-lg ring-2 ring-bg">
+            ✓
+          </span>
+        )}
+      </div>
+      <span className="text-xs font-medium text-muted">{ownerName}</span>
+      {team && (
+        <span
+          className="rounded-full px-1.5 py-px text-[9px] font-bold uppercase tracking-wide"
+          style={{ backgroundColor: `${team.color}26`, color: team.color }}
+        >
+          {team.short}
         </span>
-        {votedFor && <span className="shrink-0 text-sm text-accent">✓</span>}
-      </span>
-      <span className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
+      )}
+      <span className="h-1.5 w-[132px] overflow-hidden rounded-full bg-ink/10 sm:w-[208px]">
         <motion.span
           className="block h-full rounded-full bg-accent"
           animate={{ width: `${pct}%` }}
           transition={{ type: 'spring', stiffness: 200, damping: 25 }}
         />
       </span>
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-        {votedFor ? 'Your vote is in' : label}
-      </span>
-    </button>
+    </div>
   );
 }
 

@@ -1,7 +1,7 @@
 import { useGameStore } from '../game/store';
 import { sfx } from '../game/sound';
 import { ROUNDS_PER_GAME } from '../game/engine';
-import { IconSound, IconSun, IconMoon, IconBook, IconGrid, IconRestart, IconLog } from './icons';
+import { IconSound, IconSun, IconMoon, IconBook, IconGrid, IconRestart, IconLog, IconChat } from './icons';
 
 export function TopBar() {
   const game = useGameStore((s) => s.game);
@@ -95,8 +95,16 @@ export function TopBar() {
         {game && (
           <>
             <button
+              className={iconBtn}
+              onClick={() => setUi({ showChat: !ui.showChat, showLog: false })}
+              aria-label="Toggle in-game chat"
+              aria-pressed={ui.showChat}
+            >
+              <IconChat />
+            </button>
+            <button
               className={`${iconBtn} xl:hidden`}
-              onClick={() => setUi({ showLog: !ui.showLog })}
+              onClick={() => setUi({ showLog: !ui.showLog, showChat: false })}
               aria-label="Toggle match log"
             >
               <IconLog />

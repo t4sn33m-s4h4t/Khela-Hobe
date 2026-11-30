@@ -1,5 +1,46 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { AvatarConfig } from './cards';
+import { PHOTOS } from './photos';
+
+/**
+ * A card's portrait: the real photo when one exists (free license, from
+ * Wikipedia / Wikimedia Commons), otherwise the illustrated SVG avatar.
+ * A photo that fails to load falls back to the illustration — never a
+ * broken image.
+ */
+export function Portrait({
+  cardId,
+  config,
+  className,
+  title,
+}: {
+  cardId: string;
+  config: AvatarConfig;
+  className?: string;
+  title?: string;
+}) {
+  const photo = PHOTOS[cardId];
+  const [failed, setFailed] = useState(false);
+  if (photo && !failed) {
+    return (
+      <img
+        src={photo.src}
+        alt={title ?? 'Portrait'}
+        className={className}
+        style={{ objectFit: 'cover' }}
+        draggable={false}
+        loading="lazy"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return <Avatar config={config} className={className} title={title} />;
+}
+
+/** Does this card have a real photo? */
+export function hasPhoto(cardId: string): boolean {
+  return Boolean(PHOTOS[cardId]);
+}
 
 /**
  * Parametric flat-vector portrait. One consistent illustrated style for all

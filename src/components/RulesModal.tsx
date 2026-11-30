@@ -9,10 +9,10 @@ const STEPS = [
   },
   {
     title: '2. Play one card per round',
-    body: 'Each round, everyone plays one politician into the arena, one by one. The card shows only an avatar and a name — no stats, no points. The card IS the argument.',
+    body: 'Each round, everyone plays one politician into the arena, one by one. The card shows only a photo and a name — no stats, no points. The card IS the argument.',
   },
   {
-    title: '3. Face-offs decide everything',
+    title: '3. Duels decide everything',
     body: 'The arena cards fight in head-to-head duels. Everyone except the two card owners votes for the politician they think is more powerful.',
   },
   {
@@ -21,7 +21,7 @@ const STEPS = [
   },
   {
     title: '5. Take the round, take the crown',
-    body: 'The duel winner’s card stays in the bracket until one card remains — its owner wins the round. Most round wins after 6 rounds is champion. A tie at the top is settled by one final face-off.',
+    body: 'The duel winner’s card stays in the bracket until one card remains — its owner wins the round. Most round wins after 6 rounds is champion. A tie at the top is settled by one final duel.',
   },
 ];
 
@@ -68,9 +68,10 @@ export function RulesModal() {
               ))}
             </div>
             <p className="mt-5 rounded-xl bg-ink/[0.04] p-3 text-xs leading-relaxed text-ink/50">
-              A work of satire. Illustrated portraits of public figures for a game
-              of opinion — the humour is about slogans, speeches and election
-              drama, never about real wrongdoing. Played for fun, never for money.
+              A work of satire. Real photos and illustrated portraits of public
+              figures for a game of opinion — the humour is about slogans,
+              speeches and election drama, never about real wrongdoing. Played
+              for fun, never for money.
             </p>
             <button
               onClick={() => setUi({ showRules: false })}

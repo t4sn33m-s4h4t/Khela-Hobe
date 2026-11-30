@@ -8,7 +8,7 @@
  *
  * THE NO-TIE VOTING SYSTEM
  * ------------------------
- * Every vote is a face-off between exactly 2 cards. The voters are all
+ * Every vote is a duel between exactly 2 cards. The voters are all
  * players except the two card owners. If that panel is even, the Speaker
  * (previous round's winner; round 1: the player who played first) casts one
  * extra casting ballot, so the ballot count is always odd and a strict
@@ -19,6 +19,7 @@
  */
 
 import { ALL_CARD_IDS, getCard } from './cards';
+import { TEAMS, getTeam, unpickedTeamCards } from './teams';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -46,6 +47,10 @@ export interface PlayerState {
   isHuman: boolean;
   hand: string[];
   roundWins: number;
+  /** disconnected or kicked — their turns and votes are auto-played */
+  away?: boolean;
+  /** removed by a vote-to-kick (multiplayer) or by the idle timer */
+  kicked?: boolean;
 }
 
 export interface DuelCard {
@@ -77,9 +82,23 @@ export interface DuelState {
   winnerCardId: string | null;
 }
 
+/** Log entry colour kind (see MatchLog legend). */
+export type LogKind =
+  | 'info'
+  | 'round'
+  | 'champion'
+  | 'vote'
+  | 'duel'
+  | 'kick'
+  | 'warning'
+  | 'join'
+  | 'leave'
+  | 'chat';
+
 export interface LogEntry {
   id: number;
   text: string;
+  kind: LogKind;
 }
 
 export interface GameState {
@@ -107,10 +126,14 @@ export interface GameState {
   speakerId: number | null;
   log: LogEntry[];
   logSeq: number;
+  /** team mode: each player's hand is exactly their team's 6 cards */
+  teamMode: boolean;
+  /** team id per player (null in classic mode) */
+  teamByPlayer: (string | null)[];
 }
 
 const HUMAN_NAMES = ['You'];
-const BOT_NAMES = [
+export const BOT_NAMES = [
   'Rafi',
   'Nusrat',
   'Tanvir',
@@ -135,12 +158,24 @@ export function shuffle<T>(arr: readonly T[], rng: Rng): T[] {
   return a;
 }
 
-function log(state: GameState, text: string): GameState {
+function log(state: GameState, text: string, kind: LogKind = 'info'): GameState {
   return {
     ...state,
-    log: [...state.log, { id: state.logSeq, text }],
+    log: [...state.log, { id: state.logSeq, text, kind }],
     logSeq: state.logSeq + 1,
   };
+}
+
+/** Append a chat message to the match log (neutral colour). Exported for
+ *  the store, which mirrors chat into the log. */
+export function logChat(state: GameState, senderName: string, text: string): GameState {
+  return log(state, `${senderName}: ${text}`, 'chat');
+}
+
+/** Append a join/leave/kick/warning line to the log. Exported for the
+ *  store and net layer (multiplayer events live outside the engine). */
+export function logEvent(state: GameState, text: string, kind: LogKind): GameState {
+  return log(state, text, kind);
 }
 
 function playerName(state: GameState, id: number): string {
@@ -155,22 +190,50 @@ function cardName(cardId: string): string {
 /* game creation                                                       */
 /* ------------------------------------------------------------------ */
 
+export interface CreateGameOptions {
+  /**
+   * Team mode: one team id per player, in seating order. Each player's hand
+   * is exactly their team's 6 cards and the deck is the unpicked teams'
+   * cards. Invalid or incomplete picks fall back to a classic deal.
+   */
+  teamPicks?: (string | null)[];
+}
+
 export function createGame(
   playerCount: number,
   difficulty: Difficulty,
   rng: Rng,
   gameId: number,
+  opts: CreateGameOptions = {},
 ): GameState {
   const count = Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, playerCount));
-  const deck = shuffle(ALL_CARD_IDS, rng);
+  const picks = opts.teamPicks ?? [];
+  const teamMode =
+    picks.length === count &&
+    picks.every((p): p is string => p !== null) &&
+    new Set(picks).size === count &&
+    picks.every((p) => TEAMS.some((t) => t.id === p));
+
+  let deck: string[];
+  let hands: string[][];
+  if (teamMode) {
+    hands = picks.map((teamId) => shuffle(getTeam(teamId).cardIds, rng));
+    deck = shuffle(unpickedTeamCards(picks), rng);
+  } else {
+    deck = shuffle(ALL_CARD_IDS, rng);
+    hands = Array.from({ length: count }, (_, i) =>
+      deck.slice(i * CARDS_PER_HAND, (i + 1) * CARDS_PER_HAND),
+    );
+    deck = deck.slice(count * CARDS_PER_HAND);
+  }
   const players: PlayerState[] = Array.from({ length: count }, (_, i) => ({
     id: i,
     name: i === 0 ? HUMAN_NAMES[0] : BOT_NAMES[(i - 1) % BOT_NAMES.length],
     isHuman: i === 0,
-    hand: deck.slice(i * CARDS_PER_HAND, (i + 1) * CARDS_PER_HAND),
+    hand: hands[i],
     roundWins: 0,
   }));
-  const remaining = deck.slice(count * CARDS_PER_HAND);
+  const remaining = deck;
   const playOrder = players.map((p) => p.id);
   let state: GameState = {
     gameId,
@@ -193,8 +256,15 @@ export function createGame(
     speakerId: null,
     log: [],
     logSeq: 0,
+    teamMode,
+    teamByPlayer: teamMode ? [...picks] : Array.from({ length: count }, () => null),
   };
-  state = log(state, `Game started — ${count} players, 6 rounds. Good luck!`);
+  state = log(
+    state,
+    teamMode
+      ? `Team game started — ${count} players, 6 rounds. Each team plays its own 6 cards. Good luck!`
+      : `Game started — ${count} players, 6 rounds. Good luck!`,
+  );
   return state;
 }
 
@@ -291,7 +361,8 @@ function startNextDuel(state: GameState): GameState {
   };
   next = log(
     next,
-    `Face-off: ${cardName(a.cardId)} vs ${cardName(b.cardId)} — ${duel.crowd ? 'the crowd decides!' : `${duel.panel.length} voter${duel.panel.length === 1 ? '' : 's'}${duel.speakerId !== null ? ' + Speaker casting vote' : ''}`}.`,
+    `Duel: ${cardName(a.cardId)} vs ${cardName(b.cardId)} — ${duel.crowd ? 'the crowd decides!' : `${duel.panel.length} voter${duel.panel.length === 1 ? '' : 's'}${duel.speakerId !== null ? ' + Speaker casting vote' : ''}`}.`,
+    'vote',
   );
   return next;
 }
@@ -308,7 +379,8 @@ function settleRoundWinner(state: GameState, winner: DuelCard): GameState {
     };
     next = log(
       next,
-      `🏆 ${playerName(state, winner.ownerId)} wins the final face-off with ${cardName(winner.cardId)} — CHAMPION!`,
+      `🏆 ${playerName(state, winner.ownerId)} wins the final duel with ${cardName(winner.cardId)} — CHAMPION!`,
+      'champion',
     );
     return next;
   }
@@ -327,6 +399,7 @@ function settleRoundWinner(state: GameState, winner: DuelCard): GameState {
   next = log(
     next,
     `Round ${state.round} — ${cardName(winner.cardId)} takes it for ${playerName(state, winner.ownerId)}.`,
+    'round',
   );
   return next;
 }
@@ -359,6 +432,7 @@ export function castVote(state: GameState, voterId: number, cardId: string): Gam
   next = log(
     next,
     `${playerName(state, voterId)} voted for ${cardName(cardId)}${voterId === duel.speakerId ? ' ★ (Speaker casting vote)' : ''}.`,
+    'vote',
   );
   if (votes.length < expected) return next;
   return resolveDuel(next);
@@ -385,6 +459,7 @@ function resolveDuel(state: GameState): GameState {
   next = log(
     next,
     `Result: ${cardName(winner.cardId)} beats ${cardName(loser.cardId)} ${Math.max(countA, countB)}–${Math.min(countA, countB)}.`,
+    'duel',
   );
   return next;
 }
@@ -434,6 +509,7 @@ export function crowdDraw(state: GameState, rng: Rng): GameState {
   next = log(
     next,
     `The crowd reveals ${reveals.map((r) => cardName(r)).join(', ')} — the crowd backs ${cardName(winner.cardId)}!`,
+    'duel',
   );
   return next;
 }
@@ -471,7 +547,7 @@ export function nextRound(state: GameState): GameState {
         championId: tied[0].id,
         phase: 'gameOver',
       };
-      next = log(next, `🏆 ${playerName(state, tied[0].id)} is the champion with ${maxWins} round win${maxWins === 1 ? '' : 's'}!`);
+      next = log(next, `🏆 ${playerName(state, tied[0].id)} is the champion with ${maxWins} round win${maxWins === 1 ? '' : 's'}!`, 'champion');
       return next;
     }
     let next: GameState = {
@@ -481,7 +557,8 @@ export function nextRound(state: GameState): GameState {
     };
     next = log(
       next,
-      `Tied at the top (${maxWins} wins each) — ${tied.map((p) => p.name).join(' and ')} go to a final face-off!`,
+      `Tied at the top (${maxWins} wins each) — ${tied.map((p) => p.name).join(' and ')} go to a final duel!`,
+      'duel',
     );
     return next;
   }
@@ -525,7 +602,7 @@ export function beginFinalDuel(state: GameState, rng: Rng): GameState {
     inFinalDuel: true,
     playedThisRound: drawn,
   };
-  next = log(next, `Final face-off — each finalist draws a card.`);
+  next = log(next, `Final duel — each finalist draws a card.`, 'duel');
   return startNextDuel(next);
 }
 
@@ -583,4 +660,96 @@ export function tally(duel: DuelState): { a: number; b: number } {
 /** Total ballots expected in a duel (panel + Speaker casting ballot, if any). */
 export function expectedBallots(duel: DuelState): number {
   return duel.panel.length + (duel.speakerId !== null ? 1 : 0);
+}
+
+/** Can this voter vote for this card right now? (Used by the click-to-vote
+ *  UI and its tests — the single source of truth for vote eligibility.) */
+export function canVote(state: GameState, voterId: number, cardId: string): boolean {
+  const duel = state.currentDuel;
+  if (!duel || duel.winnerCardId) return false;
+  if (state.phase !== 'duel' && state.phase !== 'finalDuel') return false;
+  if (duel.crowd) return false;
+  if (!duel.panel.includes(voterId)) return false;
+  if (duel.votes.some((v) => v.voterId === voterId && !v.speaker)) return false;
+  return cardId === duel.a.cardId || cardId === duel.b.cardId;
+}
+
+/* ------------------------------------------------------------------ */
+/* idle / kick fallbacks (turn timer, vote-to-kick, disconnects)       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Remove a player from active play. They stay in the game (the player
+ * count and the voting panels must not change mid-game) but every future
+ * turn and vote of theirs is auto-played by the simple fallback. The
+ * reason is announced in the match log.
+ */
+export function kickPlayer(
+  state: GameState,
+  playerId: number,
+  reason: 'idle' | 'vote' | 'disconnect',
+): GameState {
+  const player = state.players[playerId];
+  if (!player || player.kicked) return state;
+  const players = state.players.map((p) =>
+    p.id === playerId ? { ...p, away: true, kicked: reason !== 'disconnect' } : p,
+  );
+  const reasonText =
+    reason === 'idle'
+      ? 'for being idle'
+      : reason === 'vote'
+        ? 'by vote'
+        : 'disconnected';
+  let next: GameState = { ...state, players };
+  next = log(
+    next,
+    `${player.name} was kicked ${reasonText} — their remaining cards will be auto-played.`,
+    'kick',
+  );
+  return next;
+}
+
+/** Mark a player away (disconnect) without the "kicked" label. */
+export function markAway(state: GameState, playerId: number): GameState {
+  const player = state.players[playerId];
+  if (!player || player.away) return state;
+  const players = state.players.map((p) =>
+    p.id === playerId ? { ...p, away: true } : p,
+  );
+  let next: GameState = { ...state, players };
+  next = log(
+    next,
+    `${player.name} left the game — their remaining cards will be auto-played.`,
+    'leave',
+  );
+  return next;
+}
+
+/**
+ * Auto-play one card for a player (their own turn, bot-style pick). Used
+ * when the turn timer expires in solo mode (the human is never kicked —
+ * the game just continues) and for away/kicked players in multiplayer.
+ */
+export function autoPlayTurn(state: GameState, playerId: number, rng: Rng): GameState {
+  if (state.phase !== 'play' || state.currentTurn !== playerId) return state;
+  const player = state.players[playerId];
+  if (!player || player.hand.length === 0) return state;
+  const cardId = botChooseCard(player.hand, state.round, rng);
+  // The play itself is already logged by playCard; the timer/kick
+  // announcement is logged separately by the caller.
+  return playCard(state, playerId, cardId);
+}
+
+/**
+ * Auto-cast one pending vote for a player (bot-style pick). Used when a
+ * voter's turn timer expires and for away/kicked players in a duel panel,
+ * so a slow or missing voter can never stall the game.
+ */
+export function autoVote(state: GameState, voterId: number, rng: Rng): GameState {
+  const duel = state.currentDuel;
+  if (!duel || duel.winnerCardId || duel.crowd) return state;
+  if (!duel.panel.includes(voterId)) return state;
+  if (duel.votes.some((v) => v.voterId === voterId && !v.speaker)) return state;
+  const pick = botChooseVote(duel, state.difficulty, state, rng);
+  return castVote(state, voterId, pick);
 }

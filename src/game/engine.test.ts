@@ -13,12 +13,18 @@ import {
   botChooseVote,
   computePanel,
   expectedBallots,
+  canVote,
+  kickPlayer,
+  markAway,
+  autoPlayTurn,
+  autoVote,
   ROUNDS_PER_GAME,
   CARDS_PER_HAND,
   type GameState,
   type Rng,
 } from './engine';
 import { ALL_CARD_IDS, getCard } from './cards';
+import { getTeam } from './teams';
 
 /** Deterministic RNG for tests (mulberry32). */
 function seededRng(seed: number): Rng {
@@ -283,6 +289,172 @@ describe('bot AI', () => {
   });
 });
 
+describe('team mode', () => {
+  it('deals each player exactly their team’s 6 cards', () => {
+    const picks = ['bnp', 'bal', 'ncp', 'interim', 'wildcards'];
+    const teamGame = createGame(5, 'normal', seededRng(3), 1, { teamPicks: picks });
+    expect(teamGame.teamMode).toBe(true);
+    expect(teamGame.teamByPlayer).toEqual(picks);
+    teamGame.players.forEach((p, i) => {
+      expect(new Set(p.hand)).toEqual(new Set(getTeam(picks[i]).cardIds));
+      expect(p.hand.length).toBe(6);
+    });
+    // Deck = the 5 unpicked teams' cards = 30.
+    expect(teamGame.deck.length).toBe(30);
+    expect(new Set(teamGame.deck).size).toBe(30);
+  });
+
+  it('team mode works with 2, 4 and 10 players', () => {
+    const teamIds = ['bnp', 'bal', 'ncp', 'interim', 'wildcards', 'reformers', 'july-voices', 'media-power', 'parliament-veterans', 'bnp-stalwarts'];
+    for (const n of [2, 4, 10]) {
+      const picks = teamIds.slice(0, n);
+      const game = createGame(n, 'normal', seededRng(n), 1, { teamPicks: picks });
+      expect(game.teamMode).toBe(true);
+      expect(game.players.every((p) => p.hand.length === 6)).toBe(true);
+      const all = game.players.flatMap((p) => p.hand);
+      expect(new Set(all).size).toBe(all.length);
+      // 10 players pick all 10 teams → empty deck (crowd draw falls back).
+      if (n === 10) expect(game.deck.length).toBe(0);
+      // A full team-mode game finishes with a champion.
+      const finished = simulateGame(n, n * 31);
+      expect(finished.phase).toBe('gameOver');
+      expect(finished.championId).not.toBeNull();
+    }
+  });
+
+  it('invalid or incomplete team picks fall back to a classic deal', () => {
+    const dup = createGame(3, 'normal', seededRng(1), 1, {
+      teamPicks: ['bnp', 'bnp', 'bal'],
+    });
+    expect(dup.teamMode).toBe(false);
+    expect(dup.deck.length).toBe(60 - 3 * 6);
+    const incomplete = createGame(3, 'normal', seededRng(1), 1, {
+      teamPicks: ['bnp', null, 'bal'],
+    });
+    expect(incomplete.teamMode).toBe(false);
+  });
+});
+
+describe('live arena visibility', () => {
+  it('a played card is visible in the arena state immediately after playCard', () => {
+    const g = startGame(5, 4);
+    const cardId = g.players[0].hand[0];
+    const after = playCard(g, 0, cardId);
+    expect(after.playedThisRound).toHaveLength(1);
+    expect(after.playedThisRound[0]).toEqual({
+      cardId,
+      ownerId: 0,
+      playedOrder: 0,
+    });
+    // Still the play phase — the arena shows it before everyone has played.
+    expect(after.phase).toBe('play');
+    // And it stays visible as more players play.
+    const second = playCard(after, 1, after.players[1].hand[0]);
+    expect(second.playedThisRound).toHaveLength(2);
+  });
+});
+
+describe('vote eligibility (click-to-vote)', () => {
+  function duelState(): GameState {
+    const base = startGame(5, 11);
+    return {
+      ...base,
+      phase: 'duel' as const,
+      duelQueue: [],
+      currentDuel: {
+        a: { cardId: 'mujib', ownerId: 0, playedOrder: 0 },
+        b: { cardId: 'zia', ownerId: 1, playedOrder: 1 },
+        votes: [],
+        panel: [2, 3, 4],
+        speakerId: null,
+        crowd: false,
+        reveals: [],
+        winnerCardId: null,
+      },
+    };
+  }
+
+  it('a panel voter can vote for either duelling card', () => {
+    const g = duelState();
+    expect(canVote(g, 2, 'mujib')).toBe(true);
+    expect(canVote(g, 2, 'zia')).toBe(true);
+    expect(canVote(g, 2, 'yunus')).toBe(false); // not a duelling card
+  });
+
+  it('a card owner cannot vote, and a vote cannot be cast twice', () => {
+    const g = duelState();
+    expect(canVote(g, 0, 'mujib')).toBe(false); // owner
+    expect(canVote(g, 1, 'zia')).toBe(false); // owner
+    const once = castVote(g, 2, 'mujib');
+    expect(canVote(once, 2, 'zia')).toBe(false); // already voted
+  });
+});
+
+describe('idle / kick fallbacks', () => {
+  it('kickPlayer marks the player away and kicked and logs a kick entry', () => {
+    const g = startGame(5, 2);
+    const kicked = kickPlayer(g, 2, 'idle');
+    expect(kicked.players[2].away).toBe(true);
+    expect(kicked.players[2].kicked).toBe(true);
+    expect(kicked.playerCount).toBe(5); // seats never change mid-game
+    const last = kicked.log[kicked.log.length - 1];
+    expect(last.kind).toBe('kick');
+    expect(last.text).toContain('kicked for being idle');
+  });
+
+  it('markAway logs a leave entry without the kicked label', () => {
+    const g = startGame(5, 2);
+    const away = markAway(g, 3);
+    expect(away.players[3].away).toBe(true);
+    expect(away.players[3].kicked).toBeUndefined();
+    expect(away.log[away.log.length - 1].kind).toBe('leave');
+  });
+
+  it('timer expiry auto-plays a card for the idle player in solo mode', () => {
+    const g = startGame(5, 6);
+    const before = g.players[0].hand.length;
+    const after = autoPlayTurn(g, 0, seededRng(9));
+    expect(after.players[0].hand.length).toBe(before - 1);
+    expect(after.playedThisRound).toHaveLength(1);
+    expect(after.currentTurn).toBe(1);
+  });
+
+  it('autoVote casts a pending panel vote so the game never stalls', () => {
+    const base = startGame(5, 11);
+    const g: GameState = {
+      ...base,
+      phase: 'duel' as const,
+      duelQueue: [],
+      currentDuel: {
+        a: { cardId: 'mujib', ownerId: 0, playedOrder: 0 },
+        b: { cardId: 'zia', ownerId: 1, playedOrder: 1 },
+        votes: [],
+        panel: [2, 3, 4],
+        speakerId: null,
+        crowd: false,
+        reveals: [],
+        winnerCardId: null,
+      },
+    };
+    const after = autoVote(g, 2, seededRng(4));
+    expect(after.currentDuel?.votes.some((v) => v.voterId === 2)).toBe(true);
+  });
+});
+
+describe('log entry colours', () => {
+  it('round wins, votes, duels and champions carry their kinds', () => {
+    const g = simulateGame(5, 99);
+    const kinds = new Set(g.log.map((e) => e.kind));
+    expect(kinds.has('round')).toBe(true);
+    expect(kinds.has('vote')).toBe(true);
+    expect(kinds.has('duel')).toBe(true);
+    expect(kinds.has('champion')).toBe(true);
+    // No log line mentions a face-off any more.
+    for (const entry of g.log) {
+      expect(entry.text.toLowerCase()).not.toContain('face-off');
+    }
+  });
+});
 describe('invalid actions are no-ops', () => {
   it('playing out of turn, a card not in hand, or in the wrong phase changes nothing', () => {
     const g = startGame(3, 1);

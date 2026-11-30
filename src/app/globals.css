@@ -34,6 +34,26 @@
   --line: rgba(20, 20, 20, 0.14);
 }
 
+/* match-log entry colours (dark theme first, light theme overrides) */
+:root,
+[data-theme='dark'] {
+  --log-round: #ffb020;
+  --log-vote: #a78bff;
+  --log-kick: #ff6b6b;
+  --log-join: #38bdf8;
+  --log-chat: #e5e7eb;
+  --log-info: #9aa3c0;
+}
+
+[data-theme='light'] {
+  --log-round: #9a6b00;
+  --log-vote: #5b3df0;
+  --log-kick: #c81e1e;
+  --log-join: #0369a1;
+  --log-chat: #374151;
+  --log-info: #6b7280;
+}
+
 html {
   height: 100%;
 }

@@ -1,22 +1,25 @@
 import { motion } from 'motion/react';
 import { useGameStore } from '../game/store';
 import { getCard } from '../game/cards';
+import { teamForPlayer } from '../game/teams';
 import { PlayingCard } from './PlayingCard';
 import { sfx } from '../game/sound';
 
-/** The human's hand: an overlapping fan, tap to select, tap Play to play. */
+/** The local player's hand: an overlapping fan, tap to select, tap Play to play. */
 export function PlayerHand() {
   const game = useGameStore((s) => s.game);
   const selectedCardId = useGameStore((s) => s.ui.selectedCardId);
   const selectCard = useGameStore((s) => s.selectCard);
   const playCard = useGameStore((s) => s.playCard);
+  const mySeat = useGameStore((s) => s.room?.mySeat ?? 0);
   if (!game) return null;
 
-  const human = game.players[0];
-  const isTurn = game.phase === 'play' && game.currentTurn === 0;
+  const human = game.players[mySeat];
+  const isTurn = game.phase === 'play' && game.currentTurn === mySeat;
   const hand = human.hand;
   const selected = selectedCardId ? getCard(selectedCardId) : null;
   const n = hand.length;
+  const team = game.teamMode ? teamForPlayer(game.teamByPlayer, mySeat) : null;
 
   return (
     <section className="sticky bottom-0 z-30 border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur">
@@ -41,7 +44,15 @@ export function PlayerHand() {
       )}
 
       <div className="mx-auto flex max-w-[1200px] flex-col items-center px-2">
-        <div className="mb-1 flex h-5 items-center text-xs font-medium text-muted" aria-live="polite">
+        <div className="mb-1 flex h-5 items-center gap-2 text-xs font-medium text-muted" aria-live="polite">
+          {team && (
+            <span
+              className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+              style={{ backgroundColor: `${team.color}26`, color: team.color }}
+            >
+              Team {team.short}
+            </span>
+          )}
           {game.phase === 'play' &&
             (isTurn
               ? 'Your turn — tap a card, then Play.'

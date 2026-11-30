@@ -17,7 +17,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: 'Khela Hobe — Bangladesh Politics Card Game',
   description:
-    'Play a politician, win the face-off, take the round. A funny card game about Bangladesh politics where the vote decides who is the most powerful.',
+    'Play a politician, win the duel, take the round. A funny card game about Bangladesh politics where the vote decides who is the most powerful.',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

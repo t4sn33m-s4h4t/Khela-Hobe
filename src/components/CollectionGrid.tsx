@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useGameStore } from '../game/store';
 import { CARDS, GROUPS, GROUP_META, type CardData, type GroupId } from '../game/cards';
 import { PlayingCard } from './PlayingCard';
-import { Avatar } from '../game/avatar';
+import { Portrait } from '../game/avatar';
+import { PHOTOS } from '../game/photos';
 import { IconClose, IconSearch } from './icons';
 
 /** Searchable, filterable grid of all 60 cards + detail modal. */
@@ -94,6 +95,41 @@ export function CollectionGrid() {
                 No cards match “{query}”.
               </p>
             )}
+
+            {/* photo credits */}
+            <details className="mx-auto mt-6 max-w-[900px] rounded-2xl border border-line bg-surface p-4">
+              <summary className="cursor-pointer text-sm font-bold text-ink">
+                Photo credits — real portraits from Wikimedia Commons
+              </summary>
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                {Object.keys(PHOTOS).length} of the 60 cards show a real photo of the
+                person, sourced from Wikipedia / Wikimedia Commons under a free
+                license and embedded from the Wikimedia thumbnail service. The
+                remaining cards use the illustrated portrait because no suitable
+                free photo exists. No AI-generated images of real people are used.
+                The full source and license list is in CREDITS.md in the repo.
+              </p>
+              <ul className="mt-3 space-y-1 text-xs text-ink/80">
+                {Object.entries(PHOTOS).map(([id, p]) => {
+                  if (!p) return null;
+                  const card = CARDS.find((c) => c.id === id);
+                  return (
+                    <li key={id}>
+                      <a
+                        href={p.page}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-accent underline"
+                      >
+                        {card?.name ?? id}
+                      </a>{' '}
+                      — {p.license}
+                      {p.artist ? ` · ${p.artist}` : ''}
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
           </div>
 
           {/* detail modal */}
@@ -120,7 +156,7 @@ export function CollectionGrid() {
                   <div className="mt-4 max-w-[280px] text-center sm:mt-0 sm:text-left">
                     <div className="flex items-center justify-center gap-2 sm:justify-start">
                       <span className="h-8 w-8 overflow-hidden rounded-full ring-2 ring-ink/25">
-                        <Avatar config={detailCard.avatar} className="h-full w-full" title={detailCard.name} />
+                        <Portrait cardId={detailCard.id} config={detailCard.avatar} className="h-full w-full" title={detailCard.name} />
                       </span>
                       <span
                         className="rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide"
