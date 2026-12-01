@@ -78,6 +78,23 @@ export default function TcgHome() {
         ))}
       </section>
 
+      <section className="rounded-2xl border border-accent/50 bg-accent/10 p-5">
+        <h2 className="font-display text-lg font-bold">Play online — ranked 1v1 is live</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Ranked matches against real players, with card-snatching: the winner takes one card from the loser,
+          permanently. Your online cards, coins and rating live on the server — separate from the bot-play collection
+          on this device. 2v2 and 4v4 are arriving next.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link href="/tcg/online" className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white">
+            Play online →
+          </Link>
+          <Link href="/tcg/online/rankings" className="rounded-xl border border-line bg-bg px-4 py-2.5 text-sm font-bold">
+            Ranked ladder
+          </Link>
+        </div>
+      </section>
+
       <section className="grid gap-3 sm:grid-cols-3">
         {[
           { href: '/tcg/packs', title: 'Open packs', body: 'Basic, Premium, Legendary and Special Event packs — rates shown up front.' },
@@ -122,13 +139,12 @@ export default function TcgHome() {
       </section>
 
       <section className="rounded-2xl border border-line bg-surface p-5">
-        <h2 className="font-display text-lg font-bold">What&apos;s next — Phase 4</h2>
+        <h2 className="font-display text-lg font-bold">Online ranked is live — Phase 6</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Online ranked 1v1 / 2v2 / 4v4 with card-snatching arrives in the next
-          phase. Snatching is a permanent card transfer, so it must be
-          server-authoritative — it cannot be fair in a browser-only game.
-          Until then, ranked here is a local ladder against bots, and no card
-          ever leaves your collection.
+          Ranked 1v1 against real players is live from the <Link href="/tcg/online" className="font-bold text-accent underline">online hub</Link>,
+          with server-authoritative battles and permanent card-snatching for the winner. 2v2 and 4v4 are still
+          arriving next. Ranked here on this page stays a local ladder against bots, and no card ever leaves your
+          bot-play collection.
         </p>
         <Link href="/" className="mt-3 inline-block rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white">
           Play the original voting game →

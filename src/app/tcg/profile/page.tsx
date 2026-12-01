@@ -4,16 +4,41 @@
  */
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTcgStore } from '../../../game/tcg/store';
 import { todaysMissions, missionDef } from '../../../game/tcg/economy';
+import { getPublicProfile, onlineErrorMessage, type PublicProfile } from '../../../game/tcg/onlineApi';
+import { useOnlineSession } from '../../../game/tcg/onlineSession';
 
 export default function ProfilePage() {
   const data = useTcgStore((s) => s.data);
   const claimMissionReward = useTcgStore((s) => s.claimMissionReward);
   const resetAll = useTcgStore((s) => s.resetAll);
   const [confirmReset, setConfirmReset] = useState(false);
+  const hydrateOnline = useOnlineSession((s) => s.hydrate);
+  const onlineUser = useOnlineSession((s) => s.user);
+  const [onlineProfile, setOnlineProfile] = useState<PublicProfile | null>(null);
+  const [onlineError, setOnlineError] = useState<string | null>(null);
+
+  useEffect(() => {
+    hydrateOnline();
+  }, [hydrateOnline]);
+
+  useEffect(() => {
+    if (!onlineUser) return;
+    let cancelled = false;
+    getPublicProfile(onlineUser.username)
+      .then((p) => {
+        if (!cancelled) setOnlineProfile(p);
+      })
+      .catch((e) => {
+        if (!cancelled) setOnlineError(onlineErrorMessage(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onlineUser]);
 
   if (!data) return <p className="text-muted">Loading…</p>;
 
@@ -28,6 +53,58 @@ export default function ProfilePage() {
         <p className="mt-2 text-sm text-muted">
           Player since {data.user.createdAt.slice(0, 10)} · login streak {data.user.loginStreak} day(s)
         </p>
+      </section>
+
+      <section className="rounded-2xl border border-accent/50 bg-accent/10 p-5">
+        <h2 className="font-display text-lg font-bold">Online profile</h2>
+        {onlineUser ? (
+          onlineProfile ? (
+            <>
+              <p className="mt-1 text-sm text-muted">
+                {onlineProfile.username} · rating {onlineProfile.rating} · {onlineProfile.wins}W –{' '}
+                {onlineProfile.losses}L
+                {onlineProfile.winRate !== null && ` · win rate ${onlineProfile.winRate}%`} · online collection{' '}
+                {onlineProfile.collectionSize} cards. Synced from the server, not this device.
+              </p>
+              {onlineProfile.battles.length > 0 && (
+                <ul className="mt-3 space-y-1 text-sm">
+                  {onlineProfile.battles.map((b) => (
+                    <li key={b.battleId} className="flex flex-wrap gap-2">
+                      <span className={b.result === 'win' ? 'font-bold text-amber' : 'text-muted'}>
+                        {b.result === 'win' ? 'Win' : b.result}
+                      </span>
+                      <span className="text-muted">
+                        {b.mode} vs {b.opponent ?? 'unknown'} · {b.playedAt.slice(0, 10)}
+                      </span>
+                      <Link href={`/tcg/online/battle/${b.battleId}`} className="font-bold text-accent underline">
+                        View
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href="/tcg/online" className="rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white">
+                  Online hub
+                </Link>
+                <Link href="/tcg/online/rankings" className="rounded-xl border border-line bg-bg px-4 py-2.5 text-sm font-bold">
+                  Ranked ladder
+                </Link>
+              </div>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-muted">
+              {onlineError ?? `Loading ${onlineUser.username}'s server profile…`}
+            </p>
+          )
+        ) : (
+          <p className="mt-1 text-sm text-muted">
+            Not logged in online.{' '}
+            <Link href="/tcg/online" className="font-bold text-accent underline">
+              Log in or register →
+            </Link>
+          </p>
+        )}
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">

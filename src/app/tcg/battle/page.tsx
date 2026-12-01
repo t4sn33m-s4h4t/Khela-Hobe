@@ -13,6 +13,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { getCard } from '../../../game/cards';
 import { BATTLE_RULES, DECK_RULES } from '../../../game/tcg/config';
 import { useTcgStore } from '../../../game/tcg/store';
@@ -77,6 +78,17 @@ export default function BattlePage() {
         </div>
       </section>
 
+      <section className="rounded-2xl border border-accent/50 bg-accent/10 p-5">
+        <h2 className="font-display text-lg font-bold">Play online — ranked 1v1</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted">
+          Real opponents, server-authoritative battles, winner snatches a card. Your online collection is separate
+          from this bot-play collection.
+        </p>
+        <Link href="/tcg/online/lobby" className="mt-3 inline-block rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white">
+          Go to the online lobby →
+        </Link>
+      </section>
+
       {mode === 'deck' ? (
         <DeckSection />
       ) : (
@@ -109,10 +121,11 @@ export default function BattlePage() {
       <section className="rounded-2xl border border-line bg-surface p-5">
         <h2 className="font-display text-lg font-bold">About ranked &amp; card-snatching</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Ranked in v1 is a <strong className="text-ink">local ladder against bots</strong> — your rating, wins and
-          losses are stored on this device only. Online ranked with card-snatching arrives in the next phase:
-          snatching permanently transfers a card from the loser to the winner, so it must be server-authoritative
-          to be fair. No card ever leaves your collection in this version.
+          Ranked on this page is a <strong className="text-ink">local ladder against bots</strong> — your rating, wins and
+          losses are stored on this device only, and no card ever leaves your collection here. Online ranked 1v1 is
+          live in the <Link href="/tcg/online/lobby" className="font-bold text-accent underline">online lobby</Link>:
+          real opponents, server-side battles, and the winner permanently snatches one card from the loser. 2v2 and
+          4v4 are arriving next.
         </p>
       </section>
 

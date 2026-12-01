@@ -8,12 +8,14 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { useTcgStore } from '../../game/tcg/store';
+import { useOnlineSession } from '../../game/tcg/onlineSession';
 
 const NAV = [
   { href: '/tcg', label: 'Home' },
   { href: '/tcg/packs', label: 'Packs' },
   { href: '/tcg/collection', label: 'Collection' },
   { href: '/tcg/battle', label: 'Battle' },
+  { href: '/tcg/online', label: 'Online' },
   { href: '/tcg/profile', label: 'Profile' },
 ];
 
@@ -22,10 +24,16 @@ export function TcgNav() {
   const hydrate = useTcgStore((s) => s.hydrate);
   const data = useTcgStore((s) => s.data);
   const hydrated = useTcgStore((s) => s.hydrated);
+  const hydrateOnline = useOnlineSession((s) => s.hydrate);
+  const onlineUser = useOnlineSession((s) => s.user);
 
   useEffect(() => {
     hydrate();
   }, [hydrate]);
+
+  useEffect(() => {
+    hydrateOnline();
+  }, [hydrateOnline]);
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur">
@@ -52,9 +60,26 @@ export function TcgNav() {
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {hydrated && data && (
-            <span className="rounded-full bg-amber/15 px-3 py-1.5 text-sm font-bold tabular-nums text-amber" title="Coins">
+            <span className="rounded-full bg-amber/15 px-3 py-1.5 text-sm font-bold tabular-nums text-amber" title="Coins (bot play, this device)">
               🪙 {data.user.coins}
             </span>
+          )}
+          {onlineUser ? (
+            <Link
+              href="/tcg/online"
+              className="rounded-full bg-accent/15 px-3 py-1.5 text-sm font-bold text-accent"
+              title="Online account — server inventory"
+            >
+              Online: {onlineUser.username}
+            </Link>
+          ) : (
+            <Link
+              href="/tcg/online"
+              className="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-bold text-muted"
+              title="Log in to play ranked online"
+            >
+              Online: log in
+            </Link>
           )}
           <Link
             href="/"
