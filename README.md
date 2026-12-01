@@ -67,6 +67,38 @@ who is the most powerful.
 - Bot AI with three difficulties — bots play and vote on hidden "fame"
   weights, and never see your hand or your pending vote
 
+## The TCG — collect, battle, trade (in progress)
+
+🃏 **Play it live: https://khela-hobe-eight.vercel.app/tcg/**
+
+The same 60 politicians as a full trading card game, built in phases:
+
+- **Characters + collection.** Every politician gets HP/Attack/Defence/Speed/
+  Energy, 1–2 active abilities, a passive, an ultimate and an upgrade/
+  transform condition — generated from their fame and group via an 8-role
+  system (attacker, tank, speed, healer, energy, counter, status, transform).
+  Abilities are political-trait themed (speeches, rallies, media, debate).
+  Rarity (Common → Mythic) follows recognition, not power, and editions
+  (Standard, Alternate Art, Full Art, Holographic, Secret Art, Limited
+  Edition) are cosmetic only. Balance is proven by an automated round-robin
+  sim: every character's win rate sits within 35–65%.
+- **Packs + economy.** Basic, Premium, Legendary and Special Event packs
+  with transparent rates shown before you buy (all rates, prices and rewards
+  live in `src/game/tcg/config.ts`). Every new player gets 1 free starter
+  pack + 1 free playable starter deck. Coins come from battles, missions,
+  daily login and weekly challenges, with daily caps against farming.
+- **Battles vs bots.** Normal Fight (pick any 3 owned characters, switching
+  costs energy, damage stays on the bench), Deck Fight (exactly 20-card
+  decks, starting hand 5, draw 1 per turn), and a local ranked ladder with
+  rating and leaderboard. Every round each player independently rolls
+  equipment (heal / attack / defence / energy).
+- **Dev panel** at `/tcg/dev`: roster table, balance-sim report, editable
+  pack rates and economy config.
+- **Not in v1:** online ranked with card-snatching. Snatching permanently
+  transfers a card, so it must be server-authoritative — it arrives in the
+  next phase (see `docs/tcg-architecture.md` for the data model, damage
+  formula and the Phase 4–7 roadmap).
+
 ## Tech
 
 Next.js (App Router) + React + TypeScript + Tailwind CSS v4 + Motion

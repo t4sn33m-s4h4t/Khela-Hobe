@@ -205,6 +205,13 @@ export function SetupScreen() {
               <IconGrid /> Browse 60 cards
             </button>
           </div>
+
+          <a
+            href="/tcg"
+            className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-amber/50 bg-amber/10 text-sm font-bold text-amber hover:bg-amber/15"
+          >
+            🃏 Play the TCG — collect packs, build a deck, battle bots
+          </a>
         </div>
       )}
 
