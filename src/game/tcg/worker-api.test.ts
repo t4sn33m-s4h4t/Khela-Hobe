@@ -9,7 +9,7 @@ import { CARDS } from '../cards';
 import { TCG_CHARACTERS } from './roles';
 import { PHOTOS } from '../photos';
 import { mulberry32 } from './types';
-import { computeDamage, eloAfter, rollPack } from '../../../worker/src/game';
+import { computeDamage, battleResultLine, eloAfter, rollPack } from '../../../worker/src/game';
 import { createApp } from '../../../worker/src/app';
 import { MemoryStore } from '../../../worker/src/store-memory';
 
@@ -254,6 +254,11 @@ describe('worker: damage formula + elo', () => {
     // A higher-rated winner gains fewer points than an equal-rated winner.
     expect(eloAfter(1200, 1000, true) - 1200).toBeLessThan(eloAfter(1000, 1000, true) - 1000);
   });
+
+  it('battle result line reads "{winner} won against {loser}"', () => {
+    expect(battleResultLine('tasneem', 'jabid')).toBe('tasneem won against jabid');
+    expect(battleResultLine('jabid', 'tasneem')).toBe('jabid won against tasneem');
+  });
 });
 
 describe('worker: matchmaking + battle validation + snatch', () => {
@@ -324,6 +329,9 @@ describe('worker: matchmaking + battle validation + snatch', () => {
     const winner = userIds[final.state.winnerUserId];
     const loser = final.state.winnerUserId === a.user.id ? b : a;
     expect(winner).toBeTruthy();
+    // The final battle-log line reads "{winner} won against {loser}".
+    const lastLog = final.state.log[final.state.log.length - 1];
+    expect(lastLog).toBe(`${winner.user.username} won against ${loser.user.username}.`);
 
     // Ratings moved: winner up, loser down.
     const wMe = await req('/me', { token: winner.token });

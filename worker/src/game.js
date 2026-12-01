@@ -111,6 +111,11 @@ export function eloAfter(rating, opponentRating, won, k = RANKED_K) {
   return Math.max(0, Math.round(rating + k * ((won ? 1 : 0) - expected)));
 }
 
+/** Human-readable battle result log line: "tasneem won against jabid". */
+export function battleResultLine(winner, loser) {
+  return `${winner} won against ${loser}`;
+}
+
 /* ------------------------------------------------------------------ */
 /* Battle engine (server-authoritative 1v1, 3 fighters per side)       */
 /* ------------------------------------------------------------------ */
@@ -249,7 +254,7 @@ export function applyBattleAction(state, userId, action) {
   if (action.type === 'forfeit') {
     state.over = true;
     state.winnerUserId = foe.userId;
-    state.log.push(`${me.username} forfeits — ${foe.username} wins.`);
+    state.log.push(`${battleResultLine(foe.username, me.username)} by forfeit.`);
     return state;
   }
 
@@ -376,7 +381,8 @@ export function applyBattleAction(state, userId, action) {
     state.over = true;
     state.winnerUserId = winner;
     const winnerSide = getSide(state, winner);
-    state.log.push(`${winnerSide.username} wins the battle!`);
+    const loserSide = otherSide(state, winner);
+    state.log.push(`${battleResultLine(winnerSide.username, loserSide?.username ?? 'opponent')}.`);
     return state;
   }
   endTurn(state, userId);

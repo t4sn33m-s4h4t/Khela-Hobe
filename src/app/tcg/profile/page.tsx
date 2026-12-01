@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTcgStore } from '../../../game/tcg/store';
 import { todaysMissions, missionDef } from '../../../game/tcg/economy';
-import { getPublicProfile, onlineErrorMessage, type PublicProfile } from '../../../game/tcg/onlineApi';
+import { battleResultLine, getPublicProfile, onlineErrorMessage, type PublicProfile } from '../../../game/tcg/onlineApi';
 import { useOnlineSession } from '../../../game/tcg/onlineSession';
 
 export default function ProfilePage() {
@@ -68,19 +68,28 @@ export default function ProfilePage() {
               </p>
               {onlineProfile.battles.length > 0 && (
                 <ul className="mt-3 space-y-1 text-sm">
-                  {onlineProfile.battles.map((b) => (
-                    <li key={b.battleId} className="flex flex-wrap gap-2">
-                      <span className={b.result === 'win' ? 'font-bold text-amber' : 'text-muted'}>
-                        {b.result === 'win' ? 'Win' : b.result}
-                      </span>
-                      <span className="text-muted">
-                        {b.mode} vs {b.opponent ?? 'unknown'} · {b.playedAt.slice(0, 10)}
-                      </span>
-                      <Link href={`/tcg/online/battle/${b.battleId}`} className="font-bold text-accent underline">
-                        View
-                      </Link>
-                    </li>
-                  ))}
+                  {onlineProfile.battles.map((b) => {
+                    const line =
+                      b.opponent && (b.result === 'win' || b.result === 'loss')
+                        ? battleResultLine(
+                            b.result === 'win' ? onlineProfile.username : b.opponent,
+                            b.result === 'win' ? b.opponent : onlineProfile.username,
+                          )
+                        : null;
+                    return (
+                      <li key={b.battleId} className="flex flex-wrap gap-2">
+                        <span className={b.result === 'win' ? 'font-bold text-amber' : 'text-muted'}>
+                          {line ?? (b.result === 'win' ? 'Win' : b.result)}
+                        </span>
+                        <span className="text-muted">
+                          {b.mode} · {b.playedAt.slice(0, 10)}
+                        </span>
+                        <Link href={`/tcg/online/battle/${b.battleId}`} className="font-bold text-accent underline">
+                          View
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
               <div className="mt-3 flex flex-wrap gap-2">

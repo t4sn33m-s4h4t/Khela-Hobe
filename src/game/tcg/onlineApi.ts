@@ -774,6 +774,11 @@ export function isWinner(state: OnlineBattleState, userId: string): boolean {
   return state.over && state.winnerUserId === userId;
 }
 
+/** Human-readable battle result log line: "tasneem won against jabid". */
+export function battleResultLine(winnerUsername: string, loserUsername: string): string {
+  return `${winnerUsername} won against ${loserUsername}`;
+}
+
 /** Snatch status for one player, from server state only. */
 export function snatchStatus(
   state: OnlineBattleState,

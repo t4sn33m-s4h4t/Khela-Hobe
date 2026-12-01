@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
   battleAction,
+  battleResultLine,
   getBattle,
   getCharacters,
   getCollection,
@@ -207,6 +208,7 @@ function BattleScreen() {
   const iWon = isWinner(state, user.id);
   const myStatus = snatchStatus(state, user.id);
   const winnerSide = state.winnerUserId ? state.sides.find((s) => s.userId === state.winnerUserId) : undefined;
+  const loserSide = state.winnerUserId ? state.sides.find((s) => s.userId !== state.winnerUserId) : undefined;
   const takenInstanceId = state.winnerUserId ? state.snatched?.[state.winnerUserId] : undefined;
   const takenName = takenInstanceId
     ? myCollectionNames.get(takenInstanceId) ??
@@ -297,7 +299,11 @@ function BattleScreen() {
       {state.over ? (
         <div className="rounded-2xl border border-amber/40 bg-amber/10 p-6 text-center" role="status">
           <h2 className="font-display text-3xl font-extrabold">
-            {iWon ? 'You win! 🎉' : `${winnerSide?.username ?? 'Opponent'} wins`}
+            {winnerSide && loserSide
+              ? battleResultLine(winnerSide.username, loserSide.username)
+              : iWon
+                ? 'You win! 🎉'
+                : `${winnerSide?.username ?? 'Opponent'} wins`}
           </h2>
           <p className="mt-2 text-sm text-muted">
             {state.log.some((l) => l.toLowerCase().includes('forfeit'))

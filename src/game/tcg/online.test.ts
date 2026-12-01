@@ -7,6 +7,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   OnlineApiError,
   battleAction,
+  battleResultLine,
   createDeck,
   elapsedSeconds,
   getCollection,
@@ -367,5 +368,12 @@ describe('onlineApi: admin 503 handling', () => {
       expect(e).toBeInstanceOf(OnlineApiError);
       expect((e as OnlineApiError).isAdminNotConfigured).toBe(true);
     }
+  });
+});
+
+describe('onlineApi: battle result line', () => {
+  it('reads "{winner} won against {loser}" with the winner first', () => {
+    expect(battleResultLine('tasneem', 'jabid')).toBe('tasneem won against jabid');
+    expect(battleResultLine('jabid', 'tasneem')).toBe('jabid won against tasneem');
   });
 });
