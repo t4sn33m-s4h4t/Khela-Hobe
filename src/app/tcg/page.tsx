@@ -7,11 +7,13 @@
 
 import Link from 'next/link';
 import { useTcgStore } from '../../game/tcg/store';
+import { useOnlineSession } from '../../game/tcg/onlineSession';
 import { todaysMissions, missionDef } from '../../game/tcg/economy';
 import { ECONOMY } from '../../game/tcg/config';
 
 export default function TcgHome() {
   const data = useTcgStore((s) => s.data);
+  const onlineUser = useOnlineSession((s) => s.user);
   const loginReward = useTcgStore((s) => s.loginReward);
   const claimMissionReward = useTcgStore((s) => s.claimMissionReward);
   const openFreeStarterPack = useTcgStore((s) => s.openFreeStarterPack);
@@ -66,7 +68,7 @@ export default function TcgHome() {
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          ['Coins', String(data.user.coins)],
+          [onlineUser ? 'Coins (online)' : 'Coins', String(onlineUser ? onlineUser.coins : data.user.coins)],
           ['Cards owned', `${owned} (${unique}/60 unique)`],
           ['Decks', String(data.decks.length)],
           ['Ranked rating', String(data.ratings.rating)],

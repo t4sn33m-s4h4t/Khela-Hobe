@@ -26,6 +26,7 @@ export function TcgNav() {
   const hydrated = useTcgStore((s) => s.hydrated);
   const hydrateOnline = useOnlineSession((s) => s.hydrate);
   const onlineUser = useOnlineSession((s) => s.user);
+  const refreshMe = useOnlineSession((s) => s.refreshMe);
 
   useEffect(() => {
     hydrate();
@@ -34,6 +35,15 @@ export function TcgNav() {
   useEffect(() => {
     hydrateOnline();
   }, [hydrateOnline]);
+
+  useEffect(() => {
+    // The layout stays mounted across client-side navigation, so refresh
+    // the online balance on each route change while logged in. (A full
+    // reload already refreshes via hydrate(); this covers in-session buys.)
+    if (useOnlineSession.getState().user) {
+      refreshMe().catch(() => undefined);
+    }
+  }, [pathname, refreshMe]);
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur">
@@ -60,8 +70,11 @@ export function TcgNav() {
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {hydrated && data && (
-            <span className="rounded-full bg-amber/15 px-3 py-1.5 text-sm font-bold tabular-nums text-amber" title="Coins (bot play, this device)">
-              🪙 {data.user.coins}
+            <span
+              className="rounded-full bg-amber/15 px-3 py-1.5 text-sm font-bold tabular-nums text-amber"
+              title={onlineUser ? 'Coins (online, server)' : 'Coins (bot play, this device)'}
+            >
+              🪙 {onlineUser ? onlineUser.coins : data.user.coins}
             </span>
           )}
           {onlineUser ? (
