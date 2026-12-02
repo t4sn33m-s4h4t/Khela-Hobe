@@ -6,6 +6,10 @@
 Play a politician, win the face-off, take the round — and let the vote decide
 who is the most powerful.
 
+## Screenshot
+
+![Khela Hobe homepage](screenshot.png)
+
 ## How it works
 
 - **60-card deck.** Every card shows a real portrait photo (free-license
